@@ -20,15 +20,20 @@ Aplica, con un solo clic, un conjunto de optimizaciones seguras y bien conocidas
 |-----------|----------------|
 | **Energía** | Plan de alto rendimiento, sin reposo durante el trabajo, suspensión USB selectiva desactivada, hibernación desactivada (libera disco) |
 | **Apariencia y animaciones** | Efectos visuales ajustados al máximo rendimiento, menús instantáneos, sin transparencias |
-| **Servicios en segundo plano** | Telemetría/diagnósticos desactivados, servicios innecesarios (Fax, mapas, Xbox, registro remoto…), SysMain/Superfetch e indexado de búsqueda opcionales |
-| **Privacidad y apps** | Apps en segundo plano, sugerencias/anuncios, Game Bar y Cortana desactivados |
-| **Rendimiento del sistema** | Prioridad de CPU a la app activa y apagado más rápido |
-| **Limpieza** | Borrado de archivos temporales y caché de Windows Update |
+| **Servicios en segundo plano** | Telemetría/diagnósticos, servicios innecesarios (Fax, mapas, Xbox, registro remoto, geolocalización…), SysMain/Superfetch e indexado de búsqueda |
+| **Tareas programadas** | Desactiva tareas de fondo de compatibilidad, CEIP, diagnóstico de disco, mapas y comentarios que consumen CPU y disco |
+| **Privacidad y apps** | Apps en segundo plano, sugerencias/anuncios, ID de publicidad, Game Bar, Cortana, descargas P2P (Delivery Optimization) y OneDrive (opcional) |
+| **Rendimiento del sistema** | Prioridad de CPU a la app activa, apagado más rápido, optimizaciones NTFS (último acceso y nombres 8.3) y eliminación del retardo de inicio |
+| **Limpieza** | Borrado de temporales y caché de Windows Update, y liberación del almacenamiento reservado (opcional) |
 | **Reparación del sistema** | `DISM /RestoreHealth` (repara la imagen de Windows) y `SFC /scannow` (repara los archivos del sistema) |
 
 Cada optimización es un **interruptor independiente**: actívalas o desactívalas según el equipo. Atajos rápidos: **Recomendado**, **Seleccionar todo** y **Ninguno**.
 
-> Las tareas de reparación (DISM y SFC) vienen **desactivadas por defecto** porque pueden tardar entre 5 y 30 minutos. Actívalas cuando un equipo dé errores o se comporte de forma inestable.
+> Las tareas de reparación (DISM y SFC) y las opciones marcadas como *(opcional)* vienen **desactivadas por defecto**, ya que pueden tardar varios minutos o no ser deseables en todos los equipos.
+
+#### Reversible: botón "Restaurar valores de Windows"
+
+Casi todas las optimizaciones se pueden **deshacer**. Marca las opciones que quieras revertir y pulsa **Restaurar valores de Windows**: la app las devuelve a su estado original de Windows (reactiva servicios, animaciones, etc.). Las tareas de limpieza y reparación no son reversibles (así se indica en cada una).
 
 ### 2. Compatibilidad con Windows 11
 
@@ -38,19 +43,20 @@ Un comprobador integrado que analiza si el equipo cumple los **requisitos mínim
 - Disco del sistema (≥ 64 GB)
 - Chip **TPM 2.0**
 - **UEFI con Secure Boot**
-- Procesador de 64 bits, 2+ núcleos y 1+ GHz
+- **Procesador compatible**: 64 bits, 2+ núcleos, 1+ GHz **y generación adecuada** — Intel Core 8.ª generación o superior, AMD Ryzen 2000 o superior. (Un Intel de 2.ª/3.ª generación, aunque tenga 4 núcleos, se marca correctamente como **no compatible**.)
 
-> La comprobación de TPM y Secure Boot necesita permisos de administrador (que la app ya solicita). La generación exacta del procesador no se verifica, ya que Microsoft mantiene una lista propia de modelos compatibles.
+> La comprobación de TPM y Secure Boot necesita permisos de administrador (que la app ya solicita). La verificación del procesador es una estimación por generación; Microsoft mantiene además una lista propia de modelos, por lo que casos límite pueden requerir confirmación manual.
 
 ![Comprobador de Windows 11](docs/screenshot-win11.png)
 
 ## Seguridad y reversibilidad
 
-- Antes de aplicar nada, la app puede **crear un punto de restauración del sistema** (activado por defecto). Si algo no te convence, puedes volver atrás desde *Protección del sistema* de Windows.
+- **Restaurar valores de Windows**: la mayoría de cambios se pueden deshacer desde la propia app (ver arriba).
+- Junto al botón de optimizar hay una opción para **crear un punto de restauración del sistema** antes de aplicar cambios. Viene **desactivada por defecto**; actívala si quieres una red de seguridad adicional desde *Protección del sistema* de Windows.
 - No toca servicios críticos: **impresoras, audio, red y Plug and Play se mantienen intactos**.
 - Todas las acciones quedan registradas en el panel **Registro** durante la ejecución.
 
-> Se recomienda **reiniciar** el equipo al terminar para que se apliquen todos los cambios.
+> **Reinicia el equipo al terminar.** Si no reinicias, es posible que no se apliquen todos los cambios.
 
 ## Requisitos
 
@@ -62,10 +68,10 @@ Un comprobador integrado que analiza si el equipo cumple los **requisitos mínim
 
 1. Copia `NautilusOptimizer.exe` al equipo (no necesita instalación).
 2. Haz doble clic. Acepta el aviso de control de cuentas de usuario (UAC).
-3. Revisa las optimizaciones, deja activado *Crear punto de restauración* y pulsa **Optimizar ahora**.
-4. Reinicia el equipo cuando termine.
+3. Revisa las optimizaciones (opcionalmente activa *Crear punto de restauración*) y pulsa **Optimizar ahora**.
+4. **Reinicia el equipo** cuando termine para que se apliquen todos los cambios.
 
-El ejecutable es un único archivo de ~58 KB, sin dependencias externas.
+El ejecutable es un único archivo de ~74 KB, sin dependencias externas.
 
 ## Compilar desde el código fuente
 

@@ -20,9 +20,12 @@ namespace NautilusMotion.Optimizer
 
         private ToggleSwitch _restoreSwitch;
         private Border _runButton;
+        private Border _revertButton;
         private Border _rebootButton;
         private TextBlock _runLabel;
+        private TextBlock _revertLabel;
         private TextBlock _statusText;
+        private TextBlock _rebootNote;
         private ProgressBar _progress;
         private TextBox _log;
         private bool _running;
@@ -333,21 +336,30 @@ namespace NautilusMotion.Optimizer
 
             sp.Children.Add(new TextBlock { Text = "PANEL DE OPTIMIZACION", Foreground = Theme.AccentBrush, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 14) });
 
-            var rg = new Grid();
+            // Boton principal
+            _runButton = PrimaryButton("Optimizar ahora", out _runLabel);
+            _runButton.MouseLeftButtonUp += OnOptimizeClick;
+            sp.Children.Add(_runButton);
+
+            // Punto de restauracion, junto al boton y desactivado por defecto
+            var rg = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             rg.ColumnDefinitions.Add(Col(new GridLength(1, GridUnitType.Star)));
             rg.ColumnDefinitions.Add(Col(GridLength.Auto));
             rg.Children.Add(new TextBlock { Text = "Crear punto de restauracion", Foreground = Theme.TitleText, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
             _restoreSwitch = new ToggleSwitch { VerticalAlignment = VerticalAlignment.Center };
-            _restoreSwitch.IsOn = true;
+            _restoreSwitch.IsOn = false; // desactivado por defecto
             Grid.SetColumn(_restoreSwitch, 1);
             rg.Children.Add(_restoreSwitch);
             sp.Children.Add(rg);
+            sp.Children.Add(new TextBlock { Text = "Si lo activas, podras deshacer los cambios desde Windows.", Foreground = Theme.Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 16) });
 
-            sp.Children.Add(new TextBlock { Text = "Permite deshacer todos los cambios desde Windows. Muy recomendado.", Foreground = Theme.Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 18) });
-
-            _runButton = PrimaryButton("Optimizar ahora", out _runLabel);
-            _runButton.MouseLeftButtonUp += OnRunClick;
-            sp.Children.Add(_runButton);
+            // Boton de restaurar (reactivar) las opciones seleccionadas
+            _revertButton = SecondaryButton("Restaurar valores de Windows");
+            _revertLabel = (TextBlock)_revertButton.Child;
+            _revertButton.Margin = new Thickness(0, 0, 0, 0);
+            _revertButton.MouseLeftButtonUp += OnRevertClick;
+            sp.Children.Add(_revertButton);
+            sp.Children.Add(new TextBlock { Text = "Reactiva / restaura las opciones marcadas a su estado original.", Foreground = Theme.Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
 
             _progress = new ProgressBar { Height = 6, Minimum = 0, Maximum = 1, Value = 0, Margin = new Thickness(0, 16, 0, 0), Background = Theme.SwitchOff, Foreground = Theme.AccentBrush, BorderThickness = new Thickness(0) };
             sp.Children.Add(_progress);
@@ -359,6 +371,9 @@ namespace NautilusMotion.Optimizer
             _rebootButton.Visibility = Visibility.Collapsed;
             _rebootButton.MouseLeftButtonUp += delegate { Engine.Reboot(); };
             sp.Children.Add(_rebootButton);
+
+            _rebootNote = new TextBlock { Text = "Si no reinicias, es posible que no se apliquen todos los cambios.", Foreground = Theme.AccentBrush, FontSize = 11, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+            sp.Children.Add(_rebootNote);
 
             outer.Child = sp;
             return outer;
@@ -482,10 +497,15 @@ namespace NautilusMotion.Optimizer
             }
 
             _win11Verdict.Text = rep.Verdict;
-            if (rep.Compatible)
+            if (rep.Level == 1)
             {
                 _win11Verdict.Foreground = Theme.TitleText;
                 _win11Banner.BorderBrush = Theme.CardBorder;
+            }
+            else if (rep.Level == 2)
+            {
+                _win11Verdict.Foreground = Theme.TitleText;
+                _win11Banner.BorderBrush = Theme.AccentBrush;
             }
             else
             {
@@ -562,7 +582,10 @@ namespace NautilusMotion.Optimizer
         // ---------------------------------------------------------------
         //  Ejecucion de la optimizacion
         // ---------------------------------------------------------------
-        private void OnRunClick(object sender, MouseButtonEventArgs e)
+        private void OnOptimizeClick(object sender, MouseButtonEventArgs e) { StartBatch(false); }
+        private void OnRevertClick(object sender, MouseButtonEventArgs e) { StartBatch(true); }
+
+        private void StartBatch(bool revert)
         {
             if (_running) return;
 
@@ -570,36 +593,38 @@ namespace NautilusMotion.Optimizer
             foreach (Tweak t in _tweaks)
             {
                 ToggleSwitch sw;
-                if (_switches.TryGetValue(t.Id, out sw) && sw.IsOn)
-                    selected.Add(t);
+                if (!_switches.TryGetValue(t.Id, out sw) || !sw.IsOn) continue;
+                if (revert && t.Revert == null) continue; // limpieza/reparacion no son reversibles
+                selected.Add(t);
             }
             if (selected.Count == 0)
             {
-                SetStatus("Selecciona al menos una optimizacion.");
+                SetStatus(revert ? "Ninguna opcion marcada se puede restaurar." : "Selecciona al menos una optimizacion.");
                 return;
             }
 
             bool restore = _restoreSwitch.IsOn;
             _running = true;
-            _runButton.Opacity = 0.55;
-            _runButton.IsHitTestVisible = false;
-            _runLabel.Text = "Optimizando...";
+            SetButtonsEnabled(false);
+            _runLabel.Text = revert ? "Optimizar ahora" : "Optimizando...";
+            _revertLabel.Text = revert ? "Restaurando..." : "Restaurar valores de Windows";
             _rebootButton.Visibility = Visibility.Collapsed;
+            _rebootNote.Visibility = Visibility.Collapsed;
             _log.Clear();
             _progress.Value = 0;
             _progress.Maximum = selected.Count + (restore ? 1 : 0);
 
-            var th = new Thread(delegate() { RunOptimization(selected, restore); });
+            var th = new Thread(delegate() { RunBatch(selected, restore, revert); });
             th.IsBackground = true;
             th.Start();
         }
 
-        private void RunOptimization(List<Tweak> selected, bool restore)
+        private void RunBatch(List<Tweak> selected, bool restore, bool revert)
         {
             var ctx = new TweakContext(Log);
             try
             {
-                Log("Iniciando optimizacion - " + selected.Count + " tareas seleccionadas.", LogKind.Info);
+                Log((revert ? "Iniciando restauracion - " : "Iniciando optimizacion - ") + selected.Count + " tareas.", LogKind.Info);
 
                 if (restore)
                 {
@@ -610,16 +635,17 @@ namespace NautilusMotion.Optimizer
                 foreach (Tweak t in selected)
                 {
                     ctx.Step(t.Title);
-                    try { t.Apply(ctx); }
+                    try { if (revert) t.Revert(ctx); else t.Apply(ctx); }
                     catch (Exception ex) { ctx.Warn(t.Title + ": " + ex.Message); }
                     Bump();
                 }
 
-                Log("Optimizacion completada. Reinicia el equipo para aplicar todos los cambios.", LogKind.Ok);
+                Log((revert ? "Restauracion completada." : "Optimizacion completada.") + " Reinicia el equipo para aplicar todos los cambios.", LogKind.Ok);
                 Dispatcher.BeginInvoke((Action)delegate
                 {
-                    SetStatus("Completado. Reinicia para aplicar todos los cambios.");
+                    SetStatus(revert ? "Restauracion completada. Conviene reiniciar." : "Optimizacion completada. Conviene reiniciar.");
                     _rebootButton.Visibility = Visibility.Visible;
+                    _rebootNote.Visibility = Visibility.Visible;
                 });
             }
             catch (Exception ex)
@@ -631,11 +657,19 @@ namespace NautilusMotion.Optimizer
                 Dispatcher.BeginInvoke((Action)delegate
                 {
                     _running = false;
-                    _runButton.Opacity = 1.0;
-                    _runButton.IsHitTestVisible = true;
+                    SetButtonsEnabled(true);
                     _runLabel.Text = "Optimizar ahora";
+                    _revertLabel.Text = "Restaurar valores de Windows";
                 });
             }
+        }
+
+        private void SetButtonsEnabled(bool enabled)
+        {
+            _runButton.IsHitTestVisible = enabled;
+            _revertButton.IsHitTestVisible = enabled;
+            _runButton.Opacity = enabled ? 1.0 : 0.55;
+            _revertButton.Opacity = enabled ? 1.0 : 0.55;
         }
 
         private void Bump()
