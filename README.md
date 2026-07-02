@@ -22,7 +22,7 @@ Aplica, con un solo clic, un conjunto de optimizaciones seguras y bien conocidas
 | **Apariencia y animaciones** | Efectos visuales ajustados al máximo rendimiento, menús instantáneos, sin transparencias |
 | **Servicios en segundo plano** | Telemetría/diagnósticos, servicios innecesarios (Fax, mapas, Xbox, registro remoto, geolocalización…), SysMain/Superfetch e indexado de búsqueda |
 | **Tareas programadas** | Desactiva tareas de fondo de compatibilidad, CEIP, diagnóstico de disco, mapas y comentarios que consumen CPU y disco |
-| **Privacidad y apps** | Apps en segundo plano, sugerencias/anuncios, ID de publicidad, Game Bar, Cortana, descargas P2P (Delivery Optimization) y OneDrive (opcional) |
+| **Privacidad y apps** | Apps en segundo plano, sugerencias/anuncios, ID de publicidad, **Windows Copilot**, Game Bar, Cortana, descargas P2P (Delivery Optimization) y OneDrive (opcional) |
 | **Rendimiento del sistema** | Prioridad de CPU a la app activa, apagado más rápido, optimizaciones NTFS (último acceso y nombres 8.3) y eliminación del retardo de inicio |
 | **Limpieza** | Borrado de temporales y caché de Windows Update, y liberación del almacenamiento reservado (opcional) |
 | **Reparación del sistema** | `DISM /RestoreHealth` (repara la imagen de Windows) y `SFC /scannow` (repara los archivos del sistema) |

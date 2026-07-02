@@ -36,9 +36,11 @@ $refArgs = $refs | ForEach-Object { "/reference:$_" }
 
 $srcs = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object { $_.FullName }
 $manifest = Join-Path $root 'build\app.manifest'
+$icon     = Join-Path $root 'build\appicon.ico'
+$iconPng  = Join-Path $root 'build\appicon.png'
 
 Write-Host "Compilando NauTilus Optimizer..." -ForegroundColor Cyan
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ "/out:$out" "/win32manifest:$manifest" $refArgs $srcs
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ "/out:$out" "/win32manifest:$manifest" "/win32icon:$icon" "/resource:$iconPng,NautilusOptimizer.appicon.png" $refArgs $srcs
 
 if ($LASTEXITCODE -eq 0 -and (Test-Path $out)) {
     $kb = [int]((Get-Item $out).Length / 1024)

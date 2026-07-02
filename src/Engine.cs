@@ -273,6 +273,25 @@ namespace NautilusMotion.Optimizer
             });
 
             list.Add(new Tweak {
+                Id = "copilot", Category = "Privacidad y apps",
+                Title = "Desactivar Windows Copilot",
+                Description = "Desactiva el asistente Copilot y quita su boton de la barra de tareas. Libera recursos en equipos de taller.",
+                DefaultOn = true,
+                Apply = delegate(TweakContext c) {
+                    RegDword(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1, c);
+                    RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 0, c);
+                    c.Ok("Windows Copilot desactivado.");
+                },
+                Revert = delegate(TweakContext c) {
+                    RegDelete(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", c);
+                    RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 1, c);
+                    c.Ok("Windows Copilot reactivado.");
+                }
+            });
+
+            list.Add(new Tweak {
                 Id = "delivery_opt", Category = "Privacidad y apps",
                 Title = "Desactivar descargas P2P (Delivery Optimization)",
                 Description = "Evita que tu equipo comparta actualizaciones con otros equipos de internet, ahorrando ancho de banda y disco.",

@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace NautilusMotion.Optimizer
 {
@@ -49,6 +50,7 @@ namespace NautilusMotion.Optimizer
             _tweaks = Engine.All();
 
             Title = "NauTilus Optimizer";
+            LoadAppIcon();
             Width = 980;
             Height = 740;
             MinWidth = 880;
@@ -90,6 +92,19 @@ namespace NautilusMotion.Optimizer
             Content = root;
 
             ShowView(true); // estado inicial de las pestanas
+        }
+
+        // Carga el icono incrustado para la barra de tareas y Alt+Tab.
+        private void LoadAppIcon()
+        {
+            try
+            {
+                var asm = System.Reflection.Assembly.GetExecutingAssembly();
+                using (var st = asm.GetManifestResourceStream("NautilusOptimizer.appicon.png"))
+                    if (st != null)
+                        Icon = BitmapFrame.Create(st, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            }
+            catch { }
         }
 
         // ---------------------------------------------------------------
