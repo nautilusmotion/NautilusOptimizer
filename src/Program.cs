@@ -22,8 +22,15 @@ namespace NautilusMotion.Optimizer
             // Modo interno de captura de pantalla (para documentacion). No modifica el sistema.
             if (args != null && args.Length >= 2 && args[0] == "--shot")
             {
-                bool win11 = args.Length >= 3 && args[2] == "win11";
-                RenderShot(args[1], win11);
+                bool win11 = false;
+                bool picker = false;
+                for (int i = 2; i < args.Length; i++)
+                {
+                    if (args[i] == "win11") win11 = true;
+                    else if (args[i] == "picker") picker = true;
+                    else SetLangFromCode(args[i]);
+                }
+                RenderShot(args[1], win11, picker);
                 return;
             }
 
@@ -34,35 +41,48 @@ namespace NautilusMotion.Optimizer
                 return;
 
             var app = new Application();
-            app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            app.ShutdownMode = ShutdownMode.OnLastWindowClose;
 
-            // Si algo falla de forma inesperada, lo mostramos en lugar de cerrar en silencio
-            app.DispatcherUnhandledException += delegate(object s, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+            app.DispatcherUnhandledException += delegate(object s, DispatcherUnhandledExceptionEventArgs e)
             {
-                MessageBox.Show("Se ha producido un error:\n\n" + e.Exception.Message,
+                MessageBox.Show("An unexpected error occurred:\n\n" + e.Exception.Message,
                     "NauTilus Optimizer", MessageBoxButton.OK, MessageBoxImage.Warning);
                 e.Handled = true;
             };
 
-            var window = new MainWindow();
-            app.Run(window);
+            // Primero el selector de idioma; al elegir, abre la ventana principal.
+            var startWindow = new LanguageWindow();
+            app.Run(startWindow);
 
             GC.KeepAlive(_mutex);
         }
 
+        private static void SetLangFromCode(string code)
+        {
+            switch (code)
+            {
+                case "en": Loc.Current = Lang.En; break;
+                case "es": Loc.Current = Lang.Es; break;
+                case "ru": Loc.Current = Lang.Ru; break;
+                case "fr": Loc.Current = Lang.Fr; break;
+                case "de": Loc.Current = Lang.De; break;
+                case "pt": Loc.Current = Lang.Pt; break;
+            }
+        }
+
         // Renderiza la ventana fuera de pantalla y la guarda como PNG (solo documentacion).
-        private static void RenderShot(string path, bool win11)
+        private static void RenderShot(string path, bool win11, bool picker)
         {
             var app = new Application();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var w = new MainWindow();
+            Window w = picker ? (Window)new LanguageWindow() : new MainWindow();
             w.WindowStartupLocation = WindowStartupLocation.Manual;
             w.Left = -12000;
             w.Top = -12000;
             w.ShowInTaskbar = false;
             w.Loaded += delegate
             {
-                if (win11) w.ShowWin11ForShot();
+                if (win11 && w is MainWindow) ((MainWindow)w).ShowWin11ForShot();
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(win11 ? 9000 : 350) };
                 timer.Tick += delegate
                 {

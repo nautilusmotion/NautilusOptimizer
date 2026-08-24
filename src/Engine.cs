@@ -1,6 +1,5 @@
 // NauTilus Optimizer - Motor de optimizacion
-// Cada "Tweak" tiene Apply (optimizar) y, cuando es posible, Revert (restaurar
-// el valor predeterminado de Windows). Todos los cambios son reversibles.
+// Los textos (titulo, descripcion, categoria, logs) se resuelven por Loc segun idioma.
 
 using System;
 using System.Collections.Generic;
@@ -26,63 +25,52 @@ namespace NautilusMotion.Optimizer
     public sealed class Tweak
     {
         public string Id;
-        public string Category;
-        public string Title;
-        public string Description;
+        public string CatKey;      // clave de categoria (Loc)
         public bool DefaultOn;
         public Action<TweakContext> Apply;
-        public Action<TweakContext> Revert; // null = no reversible (limpieza/reparacion)
+        public Action<TweakContext> Revert; // null = no reversible
+
+        public string Title() { return Loc.T("tw." + Id + ".t"); }
+        public string Description() { return Loc.T("tw." + Id + ".d"); }
     }
 
     public static class Engine
     {
+        private static void Applied(TweakContext c) { c.Ok(Loc.T("log.applied")); }
+        private static void Restored(TweakContext c) { c.Ok(Loc.T("log.restored")); }
+
         public static List<Tweak> All()
         {
             var list = new List<Tweak>();
 
             // ===================== ENERGIA =====================
             list.Add(new Tweak {
-                Id = "power_high", Category = "Energia",
-                Title = "Plan de energia de alto rendimiento",
-                Description = "Maximo rendimiento del procesador, sin reposo durante el trabajo y suspension USB selectiva desactivada.",
-                DefaultOn = true,
+                Id = "power_high", CatKey = "cat.energy", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     RunHidden("powercfg.exe", "-setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", 8000);
                     RunHidden("powercfg.exe", "/change standby-timeout-ac 0", 8000);
                     RunHidden("powercfg.exe", "/change disk-timeout-ac 0", 8000);
                     RunHidden("powercfg.exe", "-setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0", 8000);
                     RunHidden("powercfg.exe", "-setactive SCHEME_CURRENT", 8000);
-                    c.Ok("Plan de alto rendimiento activado.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
-                    RunHidden("powercfg.exe", "-setactive 381b4222-f694-41f0-9685-ff5bb260df2e", 8000); // Equilibrado
+                    RunHidden("powercfg.exe", "-setactive 381b4222-f694-41f0-9685-ff5bb260df2e", 8000);
                     RunHidden("powercfg.exe", "-setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 1", 8000);
                     RunHidden("powercfg.exe", "-setactive SCHEME_CURRENT", 8000);
-                    c.Ok("Plan de energia restaurado a Equilibrado.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "power_hibernate", Category = "Energia",
-                Title = "Desactivar hibernacion",
-                Description = "Elimina hiberfil.sys y libera varios GB de disco. Tambien desactiva el inicio rapido.",
-                DefaultOn = true,
-                Apply = delegate(TweakContext c) {
-                    RunHidden("powercfg.exe", "-h off", 8000);
-                    c.Ok("Hibernacion desactivada.");
-                },
-                Revert = delegate(TweakContext c) {
-                    RunHidden("powercfg.exe", "-h on", 8000);
-                    c.Ok("Hibernacion reactivada.");
-                }
+                Id = "power_hibernate", CatKey = "cat.energy", DefaultOn = true,
+                Apply  = delegate(TweakContext c) { RunHidden("powercfg.exe", "-h off", 8000); Applied(c); },
+                Revert = delegate(TweakContext c) { RunHidden("powercfg.exe", "-h on", 8000); Restored(c); }
             });
 
             // ===================== APARIENCIA =====================
             list.Add(new Tweak {
-                Id = "visual_effects", Category = "Apariencia y animaciones",
-                Title = "Desactivar animaciones y efectos visuales",
-                Description = "Ajusta Windows para el mejor rendimiento: sin animaciones, menus instantaneos y barra de tareas sin efectos.",
-                DefaultOn = true,
+                Id = "visual_effects", CatKey = "cat.appearance", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects", "VisualFXSetting", 2, c);
                     RegBinary(RegistryHive.CurrentUser, @"Control Panel\Desktop", "UserPreferencesMask", new byte[] { 0x90, 0x12, 0x03, 0x80, 0x10, 0x00, 0x00, 0x00 }, c);
@@ -92,7 +80,7 @@ namespace NautilusMotion.Optimizer
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarAnimations", 0, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ListviewAlphaSelect", 0, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\DWM", "EnableAeroPeek", 0, c);
-                    c.Ok("Efectos visuales ajustados para el mejor rendimiento.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects", "VisualFXSetting", 0, c);
@@ -103,164 +91,144 @@ namespace NautilusMotion.Optimizer
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarAnimations", 1, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ListviewAlphaSelect", 1, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\DWM", "EnableAeroPeek", 1, c);
-                    c.Ok("Efectos visuales restaurados.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "transparency", Category = "Apariencia y animaciones",
-                Title = "Desactivar transparencias",
-                Description = "Quita los efectos de transparencia del menu Inicio y la barra de tareas.",
-                DefaultOn = true,
-                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 0, c); c.Ok("Transparencias desactivadas."); },
-                Revert = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1, c); c.Ok("Transparencias reactivadas."); }
+                Id = "transparency", CatKey = "cat.appearance", DefaultOn = true,
+                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 0, c); Applied(c); },
+                Revert = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1, c); Restored(c); }
             });
 
             // ===================== SERVICIOS =====================
             list.Add(new Tweak {
-                Id = "telemetry", Category = "Servicios en segundo plano",
-                Title = "Desactivar telemetria y diagnosticos",
-                Description = "Detiene DiagTrack, que mantiene disco y red ocupados enviando datos de uso.",
-                DefaultOn = true,
+                Id = "telemetry", CatKey = "cat.services", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     SetServiceStart("DiagTrack", 4, c);
                     SetServiceStart("dmwappushservice", 4, c);
                     RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", 0, c);
-                    c.Ok("Telemetria y diagnosticos desactivados.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
                     SetServiceStart("DiagTrack", 2, c);
                     SetServiceStart("dmwappushservice", 3, c);
                     RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", c);
-                    c.Ok("Telemetria restaurada.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "useless_services", Category = "Servicios en segundo plano",
-                Title = "Desactivar servicios innecesarios",
-                Description = "Desactiva Fax, mapas, Xbox, registro remoto, geolocalizacion y errores. No afecta a impresoras, audio ni red.",
-                DefaultOn = true,
+                Id = "useless_services", CatKey = "cat.services", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
-                    foreach (string[] s in UselessServices())
-                        SetServiceStart(s[0], 4, c);
-                    c.Ok("Servicios innecesarios desactivados.");
+                    foreach (string[] s in UselessServices()) SetServiceStart(s[0], 4, c);
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
-                    foreach (string[] s in UselessServices())
-                        SetServiceStart(s[0], int.Parse(s[1]), c);
-                    c.Ok("Servicios restaurados a sus valores predeterminados.");
+                    foreach (string[] s in UselessServices()) SetServiceStart(s[0], int.Parse(s[1]), c);
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "sysmain", Category = "Servicios en segundo plano",
-                Title = "Desactivar SysMain (Superfetch)",
-                Description = "Reduce el uso de disco al 100% tipico en equipos con disco mecanico (HDD).",
-                DefaultOn = true,
-                Apply  = delegate(TweakContext c) { SetServiceStart("SysMain", 4, c); c.Ok("SysMain desactivado."); },
-                Revert = delegate(TweakContext c) { SetServiceStart("SysMain", 2, c); RunHidden("sc.exe", "start SysMain", 6000); c.Ok("SysMain reactivado."); }
+                Id = "sysmain", CatKey = "cat.services", DefaultOn = true,
+                Apply  = delegate(TweakContext c) { SetServiceStart("SysMain", 4, c); Applied(c); },
+                Revert = delegate(TweakContext c) { SetServiceStart("SysMain", 2, c); RunHidden("sc.exe", "start SysMain", 6000); Restored(c); }
             });
 
             list.Add(new Tweak {
-                Id = "wsearch", Category = "Servicios en segundo plano",
-                Title = "Desactivar indexado de busqueda (opcional)",
-                Description = "Libera disco y CPU desactivando Windows Search. Desventaja: la busqueda de archivos sera mas lenta.",
-                DefaultOn = false,
-                Apply  = delegate(TweakContext c) { SetServiceStart("WSearch", 4, c); c.Ok("Indexado de busqueda desactivado."); },
-                Revert = delegate(TweakContext c) { SetServiceStart("WSearch", 2, c); RunHidden("sc.exe", "start WSearch", 6000); c.Ok("Indexado de busqueda reactivado."); }
+                Id = "wsearch", CatKey = "cat.services", DefaultOn = false,
+                Apply  = delegate(TweakContext c) { SetServiceStart("WSearch", 4, c); Applied(c); },
+                Revert = delegate(TweakContext c) { SetServiceStart("WSearch", 2, c); RunHidden("sc.exe", "start WSearch", 6000); Restored(c); }
             });
 
             // ===================== TAREAS PROGRAMADAS =====================
             list.Add(new Tweak {
-                Id = "sched_tasks", Category = "Tareas programadas",
-                Title = "Desactivar tareas de telemetria y diagnostico",
-                Description = "Desactiva tareas en segundo plano de compatibilidad, CEIP, diagnostico de disco, mapas y comentarios que consumen CPU y disco.",
-                DefaultOn = true,
+                Id = "sched_tasks", CatKey = "cat.tasks", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
-                    foreach (string t in ScheduledTasks())
-                        RunHidden("schtasks.exe", "/Change /TN \"" + t + "\" /Disable", 6000);
-                    c.Ok("Tareas programadas innecesarias desactivadas.");
+                    foreach (string t in ScheduledTasks()) RunHidden("schtasks.exe", "/Change /TN \"" + t + "\" /Disable", 6000);
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
-                    foreach (string t in ScheduledTasks())
-                        RunHidden("schtasks.exe", "/Change /TN \"" + t + "\" /Enable", 6000);
-                    c.Ok("Tareas programadas reactivadas.");
+                    foreach (string t in ScheduledTasks()) RunHidden("schtasks.exe", "/Change /TN \"" + t + "\" /Enable", 6000);
+                    Restored(c);
                 }
             });
 
             // ===================== PRIVACIDAD Y APPS =====================
             list.Add(new Tweak {
-                Id = "background_apps", Category = "Privacidad y apps",
-                Title = "Desactivar apps en segundo plano",
-                Description = "Impide que las aplicaciones de la Tienda se ejecuten en segundo plano consumiendo memoria y CPU.",
-                DefaultOn = true,
+                Id = "background_apps", CatKey = "cat.privacy", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1, c);
                     RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\AppPrivacy", "LetAppsRunInBackground", 2, c);
-                    c.Ok("Aplicaciones en segundo plano desactivadas.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 0, c);
                     RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\AppPrivacy", "LetAppsRunInBackground", c);
-                    c.Ok("Aplicaciones en segundo plano reactivadas.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "consumer", Category = "Privacidad y apps",
-                Title = "Desactivar sugerencias, anuncios y apps promocionadas",
-                Description = "Quita la instalacion de apps promocionadas, anuncios del menu Inicio, contenido sugerido y el ID de publicidad.",
-                DefaultOn = true,
+                Id = "consumer", CatKey = "cat.privacy", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     string cdm = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
-                    foreach (string n in ContentDeliveryKeys())
-                        RegDword(RegistryHive.CurrentUser, cdm, n, 0, c);
+                    foreach (string n in ContentDeliveryKeys()) RegDword(RegistryHive.CurrentUser, cdm, n, 0, c);
                     RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\CloudContent", "DisableWindowsConsumerFeatures", 1, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", 0, c);
-                    c.Ok("Sugerencias, anuncios y ID de publicidad desactivados.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
                     string cdm = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
-                    foreach (string n in ContentDeliveryKeys())
-                        RegDword(RegistryHive.CurrentUser, cdm, n, 1, c);
+                    foreach (string n in ContentDeliveryKeys()) RegDword(RegistryHive.CurrentUser, cdm, n, 1, c);
                     RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\CloudContent", "DisableWindowsConsumerFeatures", c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", 1, c);
-                    c.Ok("Sugerencias y anuncios reactivados.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "gamedvr", Category = "Privacidad y apps",
-                Title = "Desactivar Game Bar y grabacion (Game DVR)",
-                Description = "Desactiva la grabacion de juego en segundo plano, innecesaria en un equipo de taller.",
-                DefaultOn = true,
+                Id = "copilot", CatKey = "cat.privacy", DefaultOn = true,
+                Apply = delegate(TweakContext c) {
+                    RegDword(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1, c);
+                    RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 0, c);
+                    Applied(c);
+                },
+                Revert = delegate(TweakContext c) {
+                    RegDelete(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", c);
+                    RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 1, c);
+                    Restored(c);
+                }
+            });
+
+            list.Add(new Tweak {
+                Id = "gamedvr", CatKey = "cat.privacy", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     RegDword(RegistryHive.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 0, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\GameBar", "AllowAutoGameMode", 0, c);
                     RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR", 0, c);
-                    c.Ok("Game Bar y Game DVR desactivados.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
                     RegDword(RegistryHive.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 1, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\GameBar", "AllowAutoGameMode", 1, c);
                     RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR", c);
-                    c.Ok("Game Bar y Game DVR reactivados.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "cortana", Category = "Privacidad y apps",
-                Title = "Desactivar Cortana y busqueda web en Inicio",
-                Description = "Hace el menu Inicio mas rapido al quitar Cortana y los resultados de Bing en la busqueda.",
-                DefaultOn = true,
+                Id = "cortana", CatKey = "cat.privacy", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "AllowCortana", 0, c);
                     RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "ConnectedSearchUseWeb", 0, c);
                     RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "DisableWebSearch", 1, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 0, c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", "CortanaConsent", 0, c);
-                    c.Ok("Cortana y busqueda web desactivadas.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
                     RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "AllowCortana", c);
@@ -268,60 +236,32 @@ namespace NautilusMotion.Optimizer
                     RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "DisableWebSearch", c);
                     RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 1, c);
                     RegDelete(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", "CortanaConsent", c);
-                    c.Ok("Cortana y busqueda web reactivadas.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "copilot", Category = "Privacidad y apps",
-                Title = "Desactivar Windows Copilot",
-                Description = "Desactiva el asistente Copilot y quita su boton de la barra de tareas. Libera recursos en equipos de taller.",
-                DefaultOn = true,
-                Apply = delegate(TweakContext c) {
-                    RegDword(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1, c);
-                    RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1, c);
-                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 0, c);
-                    c.Ok("Windows Copilot desactivado.");
-                },
-                Revert = delegate(TweakContext c) {
-                    RegDelete(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", c);
-                    RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", c);
-                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 1, c);
-                    c.Ok("Windows Copilot reactivado.");
-                }
+                Id = "delivery_opt", CatKey = "cat.privacy", DefaultOn = true,
+                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, c); Applied(c); },
+                Revert = delegate(TweakContext c) { RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", c); Restored(c); }
             });
 
             list.Add(new Tweak {
-                Id = "delivery_opt", Category = "Privacidad y apps",
-                Title = "Desactivar descargas P2P (Delivery Optimization)",
-                Description = "Evita que tu equipo comparta actualizaciones con otros equipos de internet, ahorrando ancho de banda y disco.",
-                DefaultOn = true,
-                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, c); c.Ok("Descargas P2P desactivadas."); },
-                Revert = delegate(TweakContext c) { RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", c); c.Ok("Descargas P2P restauradas."); }
-            });
-
-            list.Add(new Tweak {
-                Id = "onedrive", Category = "Privacidad y apps",
-                Title = "Desactivar OneDrive (opcional)",
-                Description = "Desactiva la sincronizacion de OneDrive, que se ejecuta al inicio y consume recursos. Util si el taller no usa OneDrive.",
-                DefaultOn = false,
-                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", 1, c); c.Ok("OneDrive desactivado."); },
-                Revert = delegate(TweakContext c) { RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", c); c.Ok("OneDrive reactivado."); }
+                Id = "onedrive", CatKey = "cat.privacy", DefaultOn = false,
+                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", 1, c); Applied(c); },
+                Revert = delegate(TweakContext c) { RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", c); Restored(c); }
             });
 
             // ===================== RENDIMIENTO =====================
             list.Add(new Tweak {
-                Id = "foreground", Category = "Rendimiento del sistema",
-                Title = "Priorizar programas en primer plano",
-                Description = "Da prioridad de CPU a la aplicacion activa para una respuesta mas agil y acelera el apagado del equipo.",
-                DefaultOn = true,
+                Id = "foreground", CatKey = "cat.performance", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     RegDword(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 38, c);
                     RegString(RegistryHive.CurrentUser, @"Control Panel\Desktop", "AutoEndTasks", "1", c);
                     RegString(RegistryHive.CurrentUser, @"Control Panel\Desktop", "HungAppTimeout", "2000", c);
                     RegString(RegistryHive.CurrentUser, @"Control Panel\Desktop", "WaitToKillAppTimeout", "2000", c);
                     RegString(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "WaitToKillServiceTimeout", "2000", c);
-                    c.Ok("Prioridad a primer plano y apagado acelerado.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
                     RegDword(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 2, c);
@@ -329,93 +269,73 @@ namespace NautilusMotion.Optimizer
                     RegString(RegistryHive.CurrentUser, @"Control Panel\Desktop", "HungAppTimeout", "5000", c);
                     RegString(RegistryHive.CurrentUser, @"Control Panel\Desktop", "WaitToKillAppTimeout", "20000", c);
                     RegString(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "WaitToKillServiceTimeout", "5000", c);
-                    c.Ok("Prioridades restauradas.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "ntfs", Category = "Rendimiento del sistema",
-                Title = "Optimizar el sistema de archivos (NTFS)",
-                Description = "Desactiva la marca de tiempo de ultimo acceso y los nombres cortos 8.3, reduciendo las escrituras a disco.",
-                DefaultOn = true,
+                Id = "ntfs", CatKey = "cat.performance", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     RunHidden("fsutil.exe", "behavior set disablelastaccess 1", 6000);
                     RunHidden("fsutil.exe", "behavior set disable8dot3 1", 6000);
-                    c.Ok("Optimizaciones NTFS aplicadas.");
+                    Applied(c);
                 },
                 Revert = delegate(TweakContext c) {
                     RunHidden("fsutil.exe", "behavior set disablelastaccess 2", 6000);
                     RunHidden("fsutil.exe", "behavior set disable8dot3 2", 6000);
-                    c.Ok("Comportamiento NTFS restaurado.");
+                    Restored(c);
                 }
             });
 
             list.Add(new Tweak {
-                Id = "startup_delay", Category = "Rendimiento del sistema",
-                Title = "Quitar el retardo de inicio de aplicaciones",
-                Description = "Elimina la espera artificial que Windows aplica a los programas de arranque, acelerando el inicio del escritorio.",
-                DefaultOn = true,
-                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", 0, c); c.Ok("Retardo de inicio eliminado."); },
-                Revert = delegate(TweakContext c) { RegDelete(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", c); c.Ok("Retardo de inicio restaurado."); }
+                Id = "startup_delay", CatKey = "cat.performance", DefaultOn = true,
+                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", 0, c); Applied(c); },
+                Revert = delegate(TweakContext c) { RegDelete(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", c); Restored(c); }
             });
 
             // ===================== LIMPIEZA =====================
             list.Add(new Tweak {
-                Id = "cleanup", Category = "Limpieza",
-                Title = "Limpiar archivos temporales y cache",
-                Description = "Borra archivos temporales del usuario y del sistema y la cache de Windows Update. (No reversible.)",
-                DefaultOn = true,
+                Id = "cleanup", CatKey = "cat.cleanup", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
-                    long before = 0;
-                    int files = 0;
+                    long before = 0; int files = 0;
                     string[] dirs = new string[] {
                         Environment.GetEnvironmentVariable("TEMP"),
                         Path.Combine(Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows", "Temp"),
                         Path.Combine(Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows", @"SoftwareDistribution\Download")
                     };
-                    foreach (string d in dirs)
-                        files += CleanDir(d, ref before);
-                    c.Ok("Limpieza completada: " + files + " elementos (" + (before / (1024 * 1024)) + " MB aprox.).");
+                    foreach (string d in dirs) files += CleanDir(d, ref before);
+                    Applied(c);
                 },
                 Revert = null
             });
 
             list.Add(new Tweak {
-                Id = "reserved_storage", Category = "Limpieza",
-                Title = "Liberar almacenamiento reservado (opcional)",
-                Description = "Libera los ~7 GB que Windows reserva para actualizaciones. Util en discos pequenos. Puede tardar un poco.",
-                DefaultOn = false,
-                Apply  = delegate(TweakContext c) { int r = RunForExit("DISM.exe", "/Online /Set-ReservedStorageState /State:Disabled", 120000); c.Ok("Almacenamiento reservado desactivado (codigo " + r + ")."); },
-                Revert = delegate(TweakContext c) { int r = RunForExit("DISM.exe", "/Online /Set-ReservedStorageState /State:Enabled", 120000); c.Ok("Almacenamiento reservado reactivado (codigo " + r + ")."); }
+                Id = "reserved_storage", CatKey = "cat.cleanup", DefaultOn = false,
+                Apply  = delegate(TweakContext c) { RunForExit("DISM.exe", "/Online /Set-ReservedStorageState /State:Disabled", 120000); Applied(c); },
+                Revert = delegate(TweakContext c) { RunForExit("DISM.exe", "/Online /Set-ReservedStorageState /State:Enabled", 120000); Restored(c); }
             });
 
             // ===================== REPARACION =====================
             list.Add(new Tweak {
-                Id = "dism", Category = "Reparacion del sistema",
-                Title = "Reparar la imagen de Windows (DISM)",
-                Description = "Ejecuta DISM RestoreHealth para reparar el almacen de componentes. Puede tardar 10-30 min y requiere internet. (No reversible.)",
-                DefaultOn = false,
+                Id = "dism", CatKey = "cat.repair", DefaultOn = false,
                 Apply = delegate(TweakContext c) {
-                    c.Info("DISM en curso... puede tardar entre 10 y 30 minutos. No cierres la aplicacion.");
+                    c.Info(Loc.T("dism.info"));
                     int code = RunForExit("DISM.exe", "/Online /Cleanup-Image /RestoreHealth", 2400000);
-                    if (code == 0 || code == 3010) c.Ok("DISM: la imagen de Windows se reparo correctamente.");
-                    else if (code == -2) c.Warn("DISM: se agoto el tiempo de espera.");
-                    else c.Warn("DISM finalizo con codigo " + code + ". Revisa C:\\Windows\\Logs\\DISM\\dism.log.");
+                    if (code == 0 || code == 3010) Applied(c);
+                    else if (code == -2) c.Warn(Loc.T("log.timeout"));
+                    else c.Warn("DISM: " + Loc.T("log.error") + " (" + code + ")");
                 },
                 Revert = null
             });
 
             list.Add(new Tweak {
-                Id = "sfc", Category = "Reparacion del sistema",
-                Title = "Reparar archivos del sistema (SFC scannow)",
-                Description = "Comprueba y repara los archivos protegidos de Windows. Puede tardar entre 5 y 15 min. (No reversible.)",
-                DefaultOn = false,
+                Id = "sfc", CatKey = "cat.repair", DefaultOn = false,
                 Apply = delegate(TweakContext c) {
-                    c.Info("SFC en curso... puede tardar varios minutos. No cierres la aplicacion.");
+                    c.Info(Loc.T("sfc.info"));
                     int code = RunForExit("sfc.exe", "/scannow", 1800000);
-                    if (code == 0) c.Ok("SFC: comprobacion de integridad completada.");
-                    else if (code == -2) c.Warn("SFC: se agoto el tiempo de espera.");
-                    else c.Warn("SFC finalizo con codigo " + code + ". Revisa C:\\Windows\\Logs\\CBS\\CBS.log.");
+                    if (code == 0) Applied(c);
+                    else if (code == -2) c.Warn(Loc.T("log.timeout"));
+                    else c.Warn("SFC: " + Loc.T("log.error") + " (" + code + ")");
                 },
                 Revert = null
             });
@@ -423,7 +343,6 @@ namespace NautilusMotion.Optimizer
             return list;
         }
 
-        // Servicios a desactivar y su tipo de inicio predeterminado (2=auto, 3=manual, 4=desactivado)
         private static string[][] UselessServices()
         {
             return new string[][] {
@@ -466,21 +385,21 @@ namespace NautilusMotion.Optimizer
         // ===================== PUNTO DE RESTAURACION =====================
         public static void CreateRestorePoint(TweakContext c)
         {
-            c.Step("Creando punto de restauracion del sistema (puede tardar)...");
+            c.Step(Loc.T("rp.creating"));
             RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore", "SystemRestorePointCreationFrequency", 0, c);
             string ps = "try { Enable-ComputerRestore -Drive 'C:\\' -ErrorAction Stop; " +
                         "Checkpoint-Computer -Description 'NauTilus Optimizer' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop; " +
                         "Write-Output 'OK' } catch { Write-Output ('ERR:' + $_.Exception.Message) }";
             string outp = RunHidden("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps + "\"", 90000);
             if (outp != null && outp.IndexOf("OK", StringComparison.OrdinalIgnoreCase) >= 0)
-                c.Ok("Punto de restauracion creado correctamente.");
+                c.Ok(Loc.T("rp.ok"));
             else
-                c.Warn("No se pudo crear el punto de restauracion (proteccion del sistema desactivada). Se continua igualmente.");
+                c.Warn(Loc.T("rp.fail"));
         }
 
         public static void Reboot()
         {
-            RunHidden("shutdown.exe", "/r /t 5 /c \"Reinicio solicitado por NauTilus Optimizer\"", 4000);
+            RunHidden("shutdown.exe", "/r /t 5 /c \"NauTilus Optimizer\"", 4000);
         }
 
         // ===================== COMPATIBILIDAD WINDOWS 11 =====================
@@ -541,97 +460,83 @@ O 'OSCaption' $os.Caption
             bool tpmOk  = tpm.StartsWith("2");
 
             int sbState; string sbDetail;
-            if (sb.Equals("True", StringComparison.OrdinalIgnoreCase)) { sbState = 1; sbDetail = "UEFI con Secure Boot activado."; }
-            else if (sb.Equals("False", StringComparison.OrdinalIgnoreCase)) { sbState = 2; sbDetail = "UEFI presente, pero Secure Boot esta desactivado (se puede activar en la BIOS/UEFI)."; }
-            else { sbState = 0; sbDetail = "No disponible (BIOS heredada o sin UEFI)."; }
+            if (sb.Equals("True", StringComparison.OrdinalIgnoreCase)) { sbState = 1; sbDetail = Loc.T("win11.sb.on"); }
+            else if (sb.Equals("False", StringComparison.OrdinalIgnoreCase)) { sbState = 2; sbDetail = Loc.T("win11.sb.off"); }
+            else { sbState = 0; sbDetail = Loc.T("win11.sb.no"); }
 
-            // Procesador: arquitectura + GENERACION (no solo nucleos)
             int cpuState; string cpuDetail;
             EvaluateCpu(cpu, arch, cores, clock, out cpuState, out cpuDetail);
 
-            rep.Items.Add(Item("Memoria RAM (minimo 4 GB)", ram > 0 ? ram + " GB" : "Desconocida", ramOk ? 1 : 0));
-            rep.Items.Add(Item("Disco del sistema (minimo 64 GB)", disk > 0 ? disk + " GB" : "Desconocido", diskOk ? 1 : 0));
-            rep.Items.Add(Item("Chip TPM 2.0", string.IsNullOrEmpty(tpm) ? "No detectado" : ("Version " + tpm), tpmOk ? 1 : 0));
-            rep.Items.Add(Item("Arranque seguro (UEFI / Secure Boot)", sbDetail, sbState));
-            rep.Items.Add(Item("Procesador compatible", cpuDetail, cpuState));
+            string gb = " GB";
+            rep.Items.Add(Item(Loc.T("win11.item.ram"), ram > 0 ? ram + gb : Loc.T("win11.unknown"), ramOk ? 1 : 0));
+            rep.Items.Add(Item(Loc.T("win11.item.disk"), disk > 0 ? disk + gb : Loc.T("win11.unknown"), diskOk ? 1 : 0));
+            rep.Items.Add(Item(Loc.T("win11.item.tpm"), string.IsNullOrEmpty(tpm) ? Loc.T("win11.tpm.none") : (Loc.T("win11.tpm.ver") + tpm), tpmOk ? 1 : 0));
+            rep.Items.Add(Item(Loc.T("win11.item.sb"), sbDetail, sbState));
+            rep.Items.Add(Item(Loc.T("win11.item.cpu"), cpuDetail, cpuState));
 
-            // Veredicto: 1 = compatible, 0 = no, 2 = aviso (no se pudo verificar la CPU)
             bool baseOk = ramOk && diskOk && tpmOk && sbState != 0;
             if (baseOk && cpuState == 1)
             {
-                rep.Level = (sbState == 2) ? 1 : 1;
-                rep.Verdict = (sbState == 2)
-                    ? "Casi listo: solo falta activar Secure Boot en la BIOS/UEFI para Windows 11."
-                    : "Este equipo cumple los requisitos de Windows 11.";
+                rep.Level = 1;
+                rep.Verdict = (sbState == 2) ? Loc.T("win11.verdict.almost") : Loc.T("win11.verdict.ok");
             }
             else if (baseOk && cpuState == 2)
             {
                 rep.Level = 2;
-                rep.Verdict = "No se pudo verificar el procesador. Cumple el resto de requisitos; consulta la lista oficial de Microsoft.";
+                rep.Verdict = Loc.T("win11.verdict.warn");
             }
             else
             {
                 rep.Level = 0;
-                rep.Verdict = "Este equipo no cumple todos los requisitos de Windows 11.";
+                rep.Verdict = Loc.T("win11.verdict.no");
             }
             return rep;
         }
 
-        // Evalua la CPU por arquitectura, nucleos, frecuencia y GENERACION (Intel Core / AMD Ryzen).
         private static void EvaluateCpu(string name, int arch, int cores, int clock, out int state, out string detail)
         {
-            if (string.IsNullOrEmpty(name)) { state = 2; detail = "Procesador desconocido."; return; }
+            if (string.IsNullOrEmpty(name)) { state = 2; detail = Loc.T("win11.cpu.unknown"); return; }
 
             bool baseOk = arch >= 64 && cores >= 2 && clock >= 1000;
-            string baseTxt = name + " - " + cores + " nucleos - " + (clock / 1000.0).ToString("0.0") + " GHz";
+            string baseTxt = name + " - " + cores + " " + Loc.T("win11.cores") + " - " +
+                             (clock / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GHz";
 
-            if (!baseOk)
-            {
-                state = 0;
-                detail = baseTxt + ". No cumple los requisitos basicos (64 bits, 2 nucleos, 1 GHz).";
-                return;
-            }
+            if (!baseOk) { state = 0; detail = baseTxt + ". " + Loc.T("win11.cpu.baseFail"); return; }
 
             int intelGen = IntelCoreGeneration(name);
             if (intelGen > 0)
             {
-                if (intelGen >= 8) { state = 1; detail = baseTxt + ". Intel Core de " + intelGen + "a generacion (compatible)."; }
-                else { state = 0; detail = baseTxt + ". Intel Core de " + intelGen + "a generacion: Windows 11 requiere 8a o superior."; }
+                if (intelGen >= 8) { state = 1; detail = baseTxt + ". " + Loc.T("win11.cpu.intelOk").Replace("{n}", intelGen.ToString()); }
+                else { state = 0; detail = baseTxt + ". " + Loc.T("win11.cpu.intelBad").Replace("{n}", intelGen.ToString()); }
                 return;
             }
 
             int ryzen = AmdRyzenModel(name);
             if (ryzen > 0)
             {
-                if (ryzen >= 2000) { state = 1; detail = baseTxt + ". AMD Ryzen serie " + ryzen + " (compatible)."; }
-                else { state = 0; detail = baseTxt + ". AMD Ryzen serie " + ryzen + ": Windows 11 requiere Ryzen 2000 o superior."; }
+                if (ryzen >= 2000) { state = 1; detail = baseTxt + ". " + Loc.T("win11.cpu.ryzenOk").Replace("{n}", ryzen.ToString()); }
+                else { state = 0; detail = baseTxt + ". " + Loc.T("win11.cpu.ryzenBad").Replace("{n}", ryzen.ToString()); }
                 return;
             }
 
-            // Intel Core de 1a generacion (iX-XXX, 3 digitos) u otros sin patron reconocible
             if (Regex.IsMatch(name, @"i[3579]-\d{3}([^0-9]|$)", RegexOptions.IgnoreCase))
             {
-                state = 0;
-                detail = baseTxt + ". Intel Core de 1a generacion: no compatible con Windows 11.";
-                return;
+                state = 0; detail = baseTxt + ". " + Loc.T("win11.cpu.gen1"); return;
             }
 
-            state = 2;
-            detail = baseTxt + ". No se pudo determinar la generacion; verifica en la lista oficial de Microsoft.";
+            state = 2; detail = baseTxt + ". " + Loc.T("win11.cpu.unknownGen");
         }
 
-        // Extrae la generacion de un Intel Core (iX-####). Ej: i5-2400 -> 2, i7-10700 -> 10. -1 si no aplica.
         private static int IntelCoreGeneration(string name)
         {
             Match m = Regex.Match(name, @"i[3579]-(\d{4,5})", RegexOptions.IgnoreCase);
             if (!m.Success) return -1;
-            string digits = m.Groups[1].Value;          // 4 o 5 digitos
+            string digits = m.Groups[1].Value;
             string genPart = digits.Substring(0, digits.Length - 3);
             int gen;
             return int.TryParse(genPart, out gen) ? gen : -1;
         }
 
-        // Extrae el numero de modelo de un AMD Ryzen. Ej: "Ryzen 5 2600" -> 2600. -1 si no aplica.
         private static int AmdRyzenModel(string name)
         {
             Match m = Regex.Match(name, @"Ryzen\s+\d\s+(\d{3,4})", RegexOptions.IgnoreCase);
@@ -690,7 +595,6 @@ O 'OSCaption' $os.Caption
             catch (Exception ex) { c.Warn(name + ": " + ex.Message); }
         }
 
-        // start: 2=automatico, 3=manual, 4=desactivado
         private static void SetServiceStart(string name, int start, TweakContext c)
         {
             try
@@ -703,7 +607,7 @@ O 'OSCaption' $os.Caption
                 }
                 if (start == 4) RunHidden("sc.exe", "stop \"" + name + "\"", 6000);
             }
-            catch (Exception ex) { c.Warn("Servicio " + name + ": " + ex.Message); }
+            catch (Exception ex) { c.Warn("Service " + name + ": " + ex.Message); }
         }
 
         private static int CleanDir(string path, ref long bytes)
@@ -763,13 +667,13 @@ O 'OSCaption' $os.Caption
     {
         public string Name;
         public string Detail;
-        public int State; // 1 = cumple, 0 = no cumple, 2 = aviso
+        public int State;
     }
 
     public sealed class Win11Report
     {
         public List<Win11Item> Items = new List<Win11Item>();
-        public int Level;          // 1 = compatible, 0 = no, 2 = aviso
+        public int Level;
         public string Verdict = "";
         public string CurrentOs = "";
     }

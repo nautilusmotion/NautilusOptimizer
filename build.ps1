@@ -40,7 +40,7 @@ $icon     = Join-Path $root 'build\appicon.ico'
 $iconPng  = Join-Path $root 'build\appicon.png'
 
 Write-Host "Compilando NauTilus Optimizer..." -ForegroundColor Cyan
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ "/out:$out" "/win32manifest:$manifest" "/win32icon:$icon" "/resource:$iconPng,NautilusOptimizer.appicon.png" $refArgs $srcs
+& $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ "/out:$out" "/win32manifest:$manifest" "/win32icon:$icon" "/resource:$iconPng,NautilusOptimizer.appicon.png" $refArgs $srcs
 
 if ($LASTEXITCODE -eq 0 -and (Test-Path $out)) {
     $kb = [int]((Get-Item $out).Length / 1024)

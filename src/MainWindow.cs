@@ -172,10 +172,10 @@ namespace NautilusMotion.Optimizer
         private UIElement BuildHero()
         {
             var sp = new StackPanel { Margin = new Thickness(24, 4, 24, 10) };
-            sp.Children.Add(new TextBlock { Text = "Optimizador de equipos para talleres", Foreground = Theme.TitleText, FontSize = 24, FontWeight = FontWeights.Bold });
+            sp.Children.Add(new TextBlock { Text = Loc.T("hero.title"), Foreground = Theme.TitleText, FontSize = 24, FontWeight = FontWeights.Bold });
             sp.Children.Add(new TextBlock
             {
-                Text = "Acelera y aligera ordenadores antiguos, repara el sistema y comprueba la compatibilidad con Windows 11.",
+                Text = Loc.T("hero.sub"),
                 Foreground = Theme.Muted,
                 FontSize = 13,
                 Margin = new Thickness(0, 6, 0, 0),
@@ -190,8 +190,8 @@ namespace NautilusMotion.Optimizer
         private UIElement BuildNav()
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 0, 24, 6) };
-            _tabOpt = NavTab("Optimizacion", out _tabOptTx, delegate { ShowView(true); });
-            _tabWin11 = NavTab("Compatibilidad Windows 11", out _tabWin11Tx, delegate { ShowView(false); });
+            _tabOpt = NavTab(Loc.T("nav.opt"), out _tabOptTx, delegate { ShowView(true); });
+            _tabWin11 = NavTab(Loc.T("nav.win11"), out _tabWin11Tx, delegate { ShowView(false); });
             sp.Children.Add(_tabOpt);
             sp.Children.Add(_tabWin11);
             return sp;
@@ -258,10 +258,10 @@ namespace NautilusMotion.Optimizer
             string currentCat = null;
             foreach (Tweak t in _tweaks)
             {
-                if (t.Category != currentCat)
+                if (t.CatKey != currentCat)
                 {
-                    currentCat = t.Category;
-                    list.Children.Add(CategoryHeader(currentCat));
+                    currentCat = t.CatKey;
+                    list.Children.Add(CategoryHeader(Loc.T(currentCat)));
                 }
                 list.Children.Add(TweakCard(t));
             }
@@ -287,9 +287,9 @@ namespace NautilusMotion.Optimizer
         private UIElement BuildSelectToolbar()
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 10) };
-            sp.Children.Add(LinkChip("Recomendado", delegate { ApplyPreset(2); }));
-            sp.Children.Add(LinkChip("Seleccionar todo", delegate { ApplyPreset(1); }));
-            sp.Children.Add(LinkChip("Ninguno", delegate { ApplyPreset(0); }));
+            sp.Children.Add(LinkChip(Loc.T("preset.recommended"), delegate { ApplyPreset(2); }));
+            sp.Children.Add(LinkChip(Loc.T("preset.all"), delegate { ApplyPreset(1); }));
+            sp.Children.Add(LinkChip(Loc.T("preset.none"), delegate { ApplyPreset(0); }));
             return sp;
         }
 
@@ -326,8 +326,8 @@ namespace NautilusMotion.Optimizer
             g.ColumnDefinitions.Add(Col(GridLength.Auto));
 
             var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            txt.Children.Add(new TextBlock { Text = t.Title, Foreground = Theme.TitleText, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            txt.Children.Add(new TextBlock { Text = t.Description, Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
+            txt.Children.Add(new TextBlock { Text = t.Title(), Foreground = Theme.TitleText, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            txt.Children.Add(new TextBlock { Text = t.Description(), Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
             Grid.SetColumn(txt, 0);
             g.Children.Add(txt);
 
@@ -349,10 +349,10 @@ namespace NautilusMotion.Optimizer
             var outer = new Border { Background = Theme.Card, BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16), Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top };
             var sp = new StackPanel();
 
-            sp.Children.Add(new TextBlock { Text = "PANEL DE OPTIMIZACION", Foreground = Theme.AccentBrush, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 14) });
+            sp.Children.Add(new TextBlock { Text = Loc.T("panel.title"), Foreground = Theme.AccentBrush, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 14) });
 
             // Boton principal
-            _runButton = PrimaryButton("Optimizar ahora", out _runLabel);
+            _runButton = PrimaryButton(Loc.T("btn.optimize"), out _runLabel);
             _runButton.MouseLeftButtonUp += OnOptimizeClick;
             sp.Children.Add(_runButton);
 
@@ -360,34 +360,34 @@ namespace NautilusMotion.Optimizer
             var rg = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             rg.ColumnDefinitions.Add(Col(new GridLength(1, GridUnitType.Star)));
             rg.ColumnDefinitions.Add(Col(GridLength.Auto));
-            rg.Children.Add(new TextBlock { Text = "Crear punto de restauracion", Foreground = Theme.TitleText, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            rg.Children.Add(new TextBlock { Text = Loc.T("restore.label"), Foreground = Theme.TitleText, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
             _restoreSwitch = new ToggleSwitch { VerticalAlignment = VerticalAlignment.Center };
             _restoreSwitch.IsOn = false; // desactivado por defecto
             Grid.SetColumn(_restoreSwitch, 1);
             rg.Children.Add(_restoreSwitch);
             sp.Children.Add(rg);
-            sp.Children.Add(new TextBlock { Text = "Si lo activas, podras deshacer los cambios desde Windows.", Foreground = Theme.Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 16) });
+            sp.Children.Add(new TextBlock { Text = Loc.T("restore.note"), Foreground = Theme.Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 16) });
 
             // Boton de restaurar (reactivar) las opciones seleccionadas
-            _revertButton = SecondaryButton("Restaurar valores de Windows");
+            _revertButton = SecondaryButton(Loc.T("btn.revert"));
             _revertLabel = (TextBlock)_revertButton.Child;
             _revertButton.Margin = new Thickness(0, 0, 0, 0);
             _revertButton.MouseLeftButtonUp += OnRevertClick;
             sp.Children.Add(_revertButton);
-            sp.Children.Add(new TextBlock { Text = "Reactiva / restaura las opciones marcadas a su estado original.", Foreground = Theme.Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+            sp.Children.Add(new TextBlock { Text = Loc.T("revert.note"), Foreground = Theme.Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
 
             _progress = new ProgressBar { Height = 6, Minimum = 0, Maximum = 1, Value = 0, Margin = new Thickness(0, 16, 0, 0), Background = Theme.SwitchOff, Foreground = Theme.AccentBrush, BorderThickness = new Thickness(0) };
             sp.Children.Add(_progress);
 
-            _statusText = new TextBlock { Text = "Listo para optimizar.", Foreground = Theme.Muted, FontSize = 12, Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap };
+            _statusText = new TextBlock { Text = Loc.T("status.ready"), Foreground = Theme.Muted, FontSize = 12, Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap };
             sp.Children.Add(_statusText);
 
-            _rebootButton = SecondaryButton("Reiniciar ahora");
+            _rebootButton = SecondaryButton(Loc.T("btn.reboot"));
             _rebootButton.Visibility = Visibility.Collapsed;
             _rebootButton.MouseLeftButtonUp += delegate { Engine.Reboot(); };
             sp.Children.Add(_rebootButton);
 
-            _rebootNote = new TextBlock { Text = "Si no reinicias, es posible que no se apliquen todos los cambios.", Foreground = Theme.AccentBrush, FontSize = 11, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+            _rebootNote = new TextBlock { Text = Loc.T("reboot.note"), Foreground = Theme.AccentBrush, FontSize = 11, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
             sp.Children.Add(_rebootNote);
 
             outer.Child = sp;
@@ -423,7 +423,7 @@ namespace NautilusMotion.Optimizer
             var g = new Grid();
             g.RowDefinitions.Add(Row(GridLength.Auto));
             g.RowDefinitions.Add(Row(new GridLength(1, GridUnitType.Star)));
-            g.Children.Add(new TextBlock { Text = "REGISTRO", Foreground = Theme.Muted, FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 6) });
+            g.Children.Add(new TextBlock { Text = Loc.T("log.header"), Foreground = Theme.Muted, FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 6) });
 
             var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             _log = new TextBox
@@ -435,7 +435,7 @@ namespace NautilusMotion.Optimizer
                 FontFamily = Theme.Mono,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Text = "Esperando..."
+                Text = Loc.T("log.waiting")
             };
             sv.Content = _log;
             Grid.SetRow(sv, 1);
@@ -453,13 +453,13 @@ namespace NautilusMotion.Optimizer
             var sp = new StackPanel();
 
             _win11Banner = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 16, 18, 16), Margin = new Thickness(0, 0, 0, 14), BorderThickness = new Thickness(1), BorderBrush = Theme.CardBorder, Background = Theme.Card };
-            _win11Verdict = new TextBlock { Text = "Comprobando requisitos de Windows 11...", Foreground = Theme.TitleText, FontSize = 17, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
+            _win11Verdict = new TextBlock { Text = Loc.T("win11.checking"), Foreground = Theme.TitleText, FontSize = 17, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
             _win11Banner.Child = _win11Verdict;
             sp.Children.Add(_win11Banner);
 
             sp.Children.Add(new TextBlock
             {
-                Text = "Comprobacion de los requisitos minimos oficiales de Windows 11. Nota: la generacion exacta del procesador no se verifica; Microsoft puede exigir un modelo de CPU concreto.",
+                Text = Loc.T("win11.note"),
                 Foreground = Theme.Muted,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
@@ -469,7 +469,7 @@ namespace NautilusMotion.Optimizer
             _win11List = new StackPanel();
             sp.Children.Add(_win11List);
 
-            var recheck = SecondaryButton("Volver a comprobar");
+            var recheck = SecondaryButton(Loc.T("btn.recheck"));
             recheck.HorizontalAlignment = HorizontalAlignment.Left;
             recheck.Padding = new Thickness(18, 9, 18, 9);
             recheck.Margin = new Thickness(0, 8, 0, 0);
@@ -486,7 +486,7 @@ namespace NautilusMotion.Optimizer
         private void RunWin11Check()
         {
             _win11Running = true;
-            _win11Verdict.Text = "Comprobando requisitos de Windows 11...";
+            _win11Verdict.Text = Loc.T("win11.checking");
             _win11Verdict.Foreground = Theme.TitleText;
             _win11Banner.BorderBrush = Theme.CardBorder;
             _win11List.Children.Clear();
@@ -507,7 +507,7 @@ namespace NautilusMotion.Optimizer
         {
             if (rep == null)
             {
-                _win11Verdict.Text = "No se pudo completar la comprobacion.";
+                _win11Verdict.Text = Loc.T("win11.couldNotComplete");
                 return;
             }
 
@@ -532,7 +532,7 @@ namespace NautilusMotion.Optimizer
                 _win11List.Children.Add(Win11Row(it));
 
             if (!string.IsNullOrEmpty(rep.CurrentOs))
-                _win11OsLine.Text = "Sistema actual: " + rep.CurrentOs;
+                _win11OsLine.Text = Loc.T("win11.currentOs") + rep.CurrentOs;
         }
 
         private UIElement Win11Row(Win11Item it)
@@ -580,9 +580,9 @@ namespace NautilusMotion.Optimizer
             g.ColumnDefinitions.Add(Col(GridLength.Auto));
 
             var left = new TextBlock { FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
-            left.Inlines.Add(new Run("Desarrollado por ") { Foreground = Theme.Footer });
+            left.Inlines.Add(new Run(Loc.T("footer.dev")) { Foreground = Theme.Footer });
             left.Inlines.Add(new Run("NauTilus Motion") { Foreground = Theme.BodyText, FontWeight = FontWeights.SemiBold });
-            left.Inlines.Add(new Run("  -  Codigo abierto  -  Licencia MIT") { Foreground = Theme.Footer });
+            left.Inlines.Add(new Run(Loc.T("footer.oss")) { Foreground = Theme.Footer });
             Grid.SetColumn(left, 0);
             g.Children.Add(left);
 
@@ -614,15 +614,15 @@ namespace NautilusMotion.Optimizer
             }
             if (selected.Count == 0)
             {
-                SetStatus(revert ? "Ninguna opcion marcada se puede restaurar." : "Selecciona al menos una optimizacion.");
+                SetStatus(revert ? Loc.T("status.noneRevertible") : Loc.T("status.selectAtLeast"));
                 return;
             }
 
             bool restore = _restoreSwitch.IsOn;
             _running = true;
             SetButtonsEnabled(false);
-            _runLabel.Text = revert ? "Optimizar ahora" : "Optimizando...";
-            _revertLabel.Text = revert ? "Restaurando..." : "Restaurar valores de Windows";
+            _runLabel.Text = revert ? Loc.T("btn.optimize") : Loc.T("btn.optimizing");
+            _revertLabel.Text = revert ? Loc.T("btn.reverting") : Loc.T("btn.revert");
             _rebootButton.Visibility = Visibility.Collapsed;
             _rebootNote.Visibility = Visibility.Collapsed;
             _log.Clear();
@@ -639,7 +639,7 @@ namespace NautilusMotion.Optimizer
             var ctx = new TweakContext(Log);
             try
             {
-                Log((revert ? "Iniciando restauracion - " : "Iniciando optimizacion - ") + selected.Count + " tareas.", LogKind.Info);
+                Log((revert ? Loc.T("log.startRev") : Loc.T("log.startOpt")) + " - " + selected.Count + " " + Loc.T("log.tasks") + ".", LogKind.Info);
 
                 if (restore)
                 {
@@ -649,23 +649,23 @@ namespace NautilusMotion.Optimizer
 
                 foreach (Tweak t in selected)
                 {
-                    ctx.Step(t.Title);
+                    ctx.Step(t.Title());
                     try { if (revert) t.Revert(ctx); else t.Apply(ctx); }
-                    catch (Exception ex) { ctx.Warn(t.Title + ": " + ex.Message); }
+                    catch (Exception ex) { ctx.Warn(t.Title() + ": " + ex.Message); }
                     Bump();
                 }
 
-                Log((revert ? "Restauracion completada." : "Optimizacion completada.") + " Reinicia el equipo para aplicar todos los cambios.", LogKind.Ok);
+                Log(revert ? Loc.T("log.doneRev") : Loc.T("log.doneOpt"), LogKind.Ok);
                 Dispatcher.BeginInvoke((Action)delegate
                 {
-                    SetStatus(revert ? "Restauracion completada. Conviene reiniciar." : "Optimizacion completada. Conviene reiniciar.");
+                    SetStatus(revert ? Loc.T("status.doneRev") : Loc.T("status.doneOpt"));
                     _rebootButton.Visibility = Visibility.Visible;
                     _rebootNote.Visibility = Visibility.Visible;
                 });
             }
             catch (Exception ex)
             {
-                Log("Error: " + ex.Message, LogKind.Warn);
+                Log(Loc.T("log.error") + ": " + ex.Message, LogKind.Warn);
             }
             finally
             {
@@ -673,8 +673,8 @@ namespace NautilusMotion.Optimizer
                 {
                     _running = false;
                     SetButtonsEnabled(true);
-                    _runLabel.Text = "Optimizar ahora";
-                    _revertLabel.Text = "Restaurar valores de Windows";
+                    _runLabel.Text = Loc.T("btn.optimize");
+                    _revertLabel.Text = Loc.T("btn.revert");
                 });
             }
         }
@@ -708,7 +708,7 @@ namespace NautilusMotion.Optimizer
                     case LogKind.Warn: prefix = "    [!] "; break;
                     default:           prefix = ""; break;
                 }
-                if (_log.Text == "Esperando...") _log.Text = "";
+                if (_log.Text == Loc.T("log.waiting")) _log.Text = "";
                 _log.AppendText(prefix + msg + Environment.NewLine);
                 _log.ScrollToEnd();
                 if (kind == LogKind.Step) SetStatus(msg);
