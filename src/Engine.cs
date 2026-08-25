@@ -101,6 +101,38 @@ namespace NautilusMotion.Optimizer
                 Revert = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1, c); Restored(c); }
             });
 
+            list.Add(new Tweak {
+                Id = "widgets", CatKey = "cat.appearance", DefaultOn = true,
+                Apply = delegate(TweakContext c) {
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa", 0, c);
+                    RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0, c);
+                    Applied(c);
+                },
+                Revert = delegate(TweakContext c) {
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa", 1, c);
+                    RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", c);
+                    Restored(c);
+                }
+            });
+
+            list.Add(new Tweak {
+                Id = "declutter", CatKey = "cat.appearance", DefaultOn = true,
+                Apply = delegate(TweakContext c) {
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarMn", 0, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 0, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_AccountNotifications", 0, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0, c);
+                    Applied(c);
+                },
+                Revert = delegate(TweakContext c) {
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarMn", 1, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 1, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_AccountNotifications", 1, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 1, c);
+                    Restored(c);
+                }
+            });
+
             // ===================== SERVICIOS =====================
             list.Add(new Tweak {
                 Id = "telemetry", CatKey = "cat.services", DefaultOn = true,
@@ -264,6 +296,20 @@ namespace NautilusMotion.Optimizer
                 Id = "onedrive", CatKey = "cat.privacy", DefaultOn = false,
                 Apply  = delegate(TweakContext c) { RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", 1, c); Applied(c); },
                 Revert = delegate(TweakContext c) { RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", c); Restored(c); }
+            });
+
+            list.Add(new Tweak {
+                Id = "tailored", CatKey = "cat.privacy", DefaultOn = true,
+                Apply = delegate(TweakContext c) {
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement", "ScoobeSystemSettingEnabled", 0, c);
+                    Applied(c);
+                },
+                Revert = delegate(TweakContext c) {
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 1, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement", "ScoobeSystemSettingEnabled", 1, c);
+                    Restored(c);
+                }
             });
 
             // ===================== RENDIMIENTO =====================
