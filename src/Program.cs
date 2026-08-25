@@ -24,13 +24,15 @@ namespace NautilusMotion.Optimizer
             {
                 bool win11 = false;
                 bool picker = false;
+                bool sys = false;
                 for (int i = 2; i < args.Length; i++)
                 {
                     if (args[i] == "win11") win11 = true;
                     else if (args[i] == "picker") picker = true;
+                    else if (args[i] == "sys") sys = true;
                     else SetLangFromCode(args[i]);
                 }
-                RenderShot(args[1], win11, picker);
+                RenderShot(args[1], win11, picker, sys);
                 return;
             }
 
@@ -71,7 +73,7 @@ namespace NautilusMotion.Optimizer
         }
 
         // Renderiza la ventana fuera de pantalla y la guarda como PNG (solo documentacion).
-        private static void RenderShot(string path, bool win11, bool picker)
+        private static void RenderShot(string path, bool win11, bool picker, bool sys)
         {
             var app = new Application();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -83,7 +85,8 @@ namespace NautilusMotion.Optimizer
             w.Loaded += delegate
             {
                 if (win11 && w is MainWindow) ((MainWindow)w).ShowWin11ForShot();
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(win11 ? 9000 : 350) };
+                if (sys && w is MainWindow) ((MainWindow)w).ShowSysForShot();
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds((win11 || sys) ? 9000 : 350) };
                 timer.Tick += delegate
                 {
                     timer.Stop();

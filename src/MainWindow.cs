@@ -34,8 +34,9 @@ namespace NautilusMotion.Optimizer
         // Navegacion / vistas
         private UIElement _optView;
         private UIElement _win11View;
-        private Border _tabOpt, _tabWin11;
-        private TextBlock _tabOptTx, _tabWin11Tx;
+        private UIElement _sysView;
+        private Border _tabOpt, _tabWin11, _tabSys;
+        private TextBlock _tabOptTx, _tabWin11Tx, _tabSysTx;
 
         // Vista Windows 11
         private Border _win11Banner;
@@ -44,6 +45,13 @@ namespace NautilusMotion.Optimizer
         private TextBlock _win11OsLine;
         private bool _win11Loaded;
         private bool _win11Running;
+
+        // Vista Sistema
+        private Border _sysBanner;
+        private TextBlock _sysVerdict;
+        private StackPanel _sysList;
+        private bool _sysLoaded;
+        private bool _sysRunning;
 
         public MainWindow()
         {
@@ -91,7 +99,7 @@ namespace NautilusMotion.Optimizer
             root.Child = grid;
             Content = root;
 
-            ShowView(true); // estado inicial de las pestanas
+            ShowView(0); // estado inicial de las pestanas
         }
 
         // Carga el icono incrustado para la barra de tareas y Alt+Tab.
@@ -190,10 +198,12 @@ namespace NautilusMotion.Optimizer
         private UIElement BuildNav()
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 0, 24, 6) };
-            _tabOpt = NavTab(Loc.T("nav.opt"), out _tabOptTx, delegate { ShowView(true); });
-            _tabWin11 = NavTab(Loc.T("nav.win11"), out _tabWin11Tx, delegate { ShowView(false); });
+            _tabOpt = NavTab(Loc.T("nav.opt"), out _tabOptTx, delegate { ShowView(0); });
+            _tabWin11 = NavTab(Loc.T("nav.win11"), out _tabWin11Tx, delegate { ShowView(1); });
+            _tabSys = NavTab(Loc.T("sys.tab"), out _tabSysTx, delegate { ShowView(2); });
             sp.Children.Add(_tabOpt);
             sp.Children.Add(_tabWin11);
+            sp.Children.Add(_tabSys);
             return sp;
         }
 
@@ -207,26 +217,28 @@ namespace NautilusMotion.Optimizer
         }
 
         // Solo para el modo captura de documentacion.
-        public void ShowWin11ForShot() { ShowView(false); }
+        public void ShowWin11ForShot() { ShowView(1); }
+        public void ShowSysForShot() { ShowView(2); }
 
-        private void ShowView(bool opt)
+        private void ShowView(int idx)
         {
-            if (_optView != null) _optView.Visibility = opt ? Visibility.Visible : Visibility.Collapsed;
-            if (_win11View != null) _win11View.Visibility = opt ? Visibility.Collapsed : Visibility.Visible;
+            if (_optView != null) _optView.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (_win11View != null) _win11View.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
+            if (_sysView != null) _sysView.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
 
-            _tabOpt.Background = opt ? Theme.AccentBrush : Brushes.Transparent;
-            _tabOpt.BorderBrush = opt ? Theme.AccentBrush : Theme.CardBorder;
-            _tabOptTx.Foreground = opt ? Theme.AccentText : Theme.Muted;
+            StyleTab(_tabOpt, _tabOptTx, idx == 0);
+            StyleTab(_tabWin11, _tabWin11Tx, idx == 1);
+            StyleTab(_tabSys, _tabSysTx, idx == 2);
 
-            _tabWin11.Background = !opt ? Theme.AccentBrush : Brushes.Transparent;
-            _tabWin11.BorderBrush = !opt ? Theme.AccentBrush : Theme.CardBorder;
-            _tabWin11Tx.Foreground = !opt ? Theme.AccentText : Theme.Muted;
+            if (idx == 1 && !_win11Loaded) { _win11Loaded = true; RunWin11Check(); }
+            if (idx == 2 && !_sysLoaded) { _sysLoaded = true; RunSysInfo(); }
+        }
 
-            if (!opt && !_win11Loaded)
-            {
-                _win11Loaded = true;
-                RunWin11Check();
-            }
+        private void StyleTab(Border b, TextBlock tx, bool active)
+        {
+            b.Background = active ? Theme.AccentBrush : Brushes.Transparent;
+            b.BorderBrush = active ? Theme.AccentBrush : Theme.CardBorder;
+            tx.Foreground = active ? Theme.AccentText : Theme.Muted;
         }
 
         private UIElement BuildContentHost()
@@ -234,9 +246,12 @@ namespace NautilusMotion.Optimizer
             var host = new Grid();
             _optView = BuildOptView();
             _win11View = BuildWin11View();
+            _sysView = BuildSysView();
             _win11View.Visibility = Visibility.Collapsed;
+            _sysView.Visibility = Visibility.Collapsed;
             host.Children.Add(_optView);
             host.Children.Add(_win11View);
+            host.Children.Add(_sysView);
             return host;
         }
 
@@ -327,7 +342,8 @@ namespace NautilusMotion.Optimizer
 
             var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             txt.Children.Add(new TextBlock { Text = t.Title(), Foreground = Theme.TitleText, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            txt.Children.Add(new TextBlock { Text = t.Description(), Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
+            txt.Children.Add(RiskChip(t.Risk));
+            txt.Children.Add(new TextBlock { Text = t.Description(), Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0) });
             Grid.SetColumn(txt, 0);
             g.Children.Add(txt);
 
@@ -339,6 +355,29 @@ namespace NautilusMotion.Optimizer
 
             card.Child = g;
             return card;
+        }
+
+        private UIElement RiskChip(int risk)
+        {
+            bool med = risk >= 2;
+            var b = new Border
+            {
+                Background = Brushes.Transparent,
+                BorderBrush = med ? Theme.AccentBrush : Theme.SwitchOff,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(7, 1, 7, 2),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 5, 0, 0)
+            };
+            b.Child = new TextBlock
+            {
+                Text = Loc.T(med ? "risk.med" : "risk.low"),
+                Foreground = med ? Theme.AccentBrush : Theme.Muted,
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold
+            };
+            return b;
         }
 
         // ---------------------------------------------------------------
@@ -568,6 +607,81 @@ namespace NautilusMotion.Optimizer
             else { glyph = "✕"; fg = Theme.AccentBrush; b.BorderBrush = Theme.AccentBrush; }
             b.Child = new TextBlock { Text = glyph, Foreground = fg, FontSize = 13, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             return b;
+        }
+
+        // ---------------------------------------------------------------
+        //  Vista de componentes del sistema
+        // ---------------------------------------------------------------
+        private UIElement BuildSysView()
+        {
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(24, 2, 24, 10) };
+            var sp = new StackPanel();
+
+            _sysBanner = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 16, 18, 16), Margin = new Thickness(0, 0, 0, 14), BorderThickness = new Thickness(1), BorderBrush = Theme.CardBorder, Background = Theme.Card };
+            _sysVerdict = new TextBlock { Text = Loc.T("sys.checking"), Foreground = Theme.TitleText, FontSize = 17, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
+            _sysBanner.Child = _sysVerdict;
+            sp.Children.Add(_sysBanner);
+
+            sp.Children.Add(new TextBlock { Text = Loc.T("sys.note"), Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 14) });
+
+            _sysList = new StackPanel();
+            sp.Children.Add(_sysList);
+
+            var refresh = SecondaryButton(Loc.T("btn.recheck"));
+            refresh.HorizontalAlignment = HorizontalAlignment.Left;
+            refresh.Padding = new Thickness(18, 9, 18, 9);
+            refresh.Margin = new Thickness(0, 8, 0, 4);
+            refresh.MouseLeftButtonUp += delegate { if (!_sysRunning) RunSysInfo(); };
+            sp.Children.Add(refresh);
+
+            scroll.Content = sp;
+            return scroll;
+        }
+
+        private void RunSysInfo()
+        {
+            _sysRunning = true;
+            _sysVerdict.Text = Loc.T("sys.checking");
+            _sysVerdict.Foreground = Theme.TitleText;
+            _sysBanner.BorderBrush = Theme.CardBorder;
+            _sysList.Children.Clear();
+
+            var th = new Thread(delegate()
+            {
+                SysReport rep = null;
+                try { rep = Engine.GetSystemInfo(); }
+                catch { }
+                Dispatcher.BeginInvoke((Action)delegate { FillSys(rep); _sysRunning = false; });
+            });
+            th.IsBackground = true;
+            th.Start();
+        }
+
+        private void FillSys(SysReport rep)
+        {
+            if (rep == null)
+            {
+                _sysVerdict.Text = Loc.T("win11.couldNotComplete");
+                return;
+            }
+
+            _sysVerdict.Text = rep.Verdict;
+            if (rep.Level == 1) { _sysVerdict.Foreground = Theme.TitleText; _sysBanner.BorderBrush = Theme.CardBorder; }
+            else if (rep.Level == 2) { _sysVerdict.Foreground = Theme.TitleText; _sysBanner.BorderBrush = Theme.AccentBrush; }
+            else { _sysVerdict.Foreground = Theme.AccentBrush; _sysBanner.BorderBrush = Theme.AccentBrush; }
+
+            foreach (SysItem it in rep.Items)
+                _sysList.Children.Add(SysRow(it));
+        }
+
+        private UIElement SysRow(SysItem it)
+        {
+            var card = new Border { Background = Theme.Card, BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8) };
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = it.Name.ToUpperInvariant(), Foreground = Theme.AccentBrush, FontSize = 11, FontWeight = FontWeights.Bold });
+            sp.Children.Add(new TextBlock { Text = it.Value, Foreground = Theme.TitleText, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+            card.Child = sp;
+            return card;
         }
 
         // ---------------------------------------------------------------

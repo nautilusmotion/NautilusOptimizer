@@ -27,6 +27,7 @@ namespace NautilusMotion.Optimizer
         public string Id;
         public string CatKey;      // clave de categoria (Loc)
         public bool DefaultOn;
+        public int Risk = 1;       // 1 = bajo, 2 = medio
         public Action<TweakContext> Apply;
         public Action<TweakContext> Revert; // null = no reversible
 
@@ -133,6 +134,12 @@ namespace NautilusMotion.Optimizer
                 }
             });
 
+            list.Add(new Tweak {
+                Id = "explorer_thispc", CatKey = "cat.appearance", DefaultOn = false,
+                Apply  = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "LaunchTo", 1, c); Applied(c); },
+                Revert = delegate(TweakContext c) { RegDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "LaunchTo", 2, c); Restored(c); }
+            });
+
             // ===================== SERVICIOS =====================
             list.Add(new Tweak {
                 Id = "telemetry", CatKey = "cat.services", DefaultOn = true,
@@ -151,7 +158,7 @@ namespace NautilusMotion.Optimizer
             });
 
             list.Add(new Tweak {
-                Id = "useless_services", CatKey = "cat.services", DefaultOn = true,
+                Id = "useless_services", CatKey = "cat.services", DefaultOn = true, Risk = 2,
                 Apply = delegate(TweakContext c) {
                     foreach (string[] s in UselessServices()) SetServiceStart(s[0], 4, c);
                     Applied(c);
@@ -169,7 +176,7 @@ namespace NautilusMotion.Optimizer
             });
 
             list.Add(new Tweak {
-                Id = "wsearch", CatKey = "cat.services", DefaultOn = false,
+                Id = "wsearch", CatKey = "cat.services", DefaultOn = false, Risk = 2,
                 Apply  = delegate(TweakContext c) { SetServiceStart("WSearch", 4, c); Applied(c); },
                 Revert = delegate(TweakContext c) { SetServiceStart("WSearch", 2, c); RunHidden("sc.exe", "start WSearch", 6000); Restored(c); }
             });
@@ -293,7 +300,7 @@ namespace NautilusMotion.Optimizer
             });
 
             list.Add(new Tweak {
-                Id = "onedrive", CatKey = "cat.privacy", DefaultOn = false,
+                Id = "onedrive", CatKey = "cat.privacy", DefaultOn = false, Risk = 2,
                 Apply  = delegate(TweakContext c) { RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", 1, c); Applied(c); },
                 Revert = delegate(TweakContext c) { RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", c); Restored(c); }
             });
@@ -334,7 +341,7 @@ namespace NautilusMotion.Optimizer
             });
 
             list.Add(new Tweak {
-                Id = "ntfs", CatKey = "cat.performance", DefaultOn = true,
+                Id = "ntfs", CatKey = "cat.performance", DefaultOn = true, Risk = 2,
                 Apply = delegate(TweakContext c) {
                     RunHidden("fsutil.exe", "behavior set disablelastaccess 1", 6000);
                     RunHidden("fsutil.exe", "behavior set disable8dot3 1", 6000);
@@ -353,9 +360,21 @@ namespace NautilusMotion.Optimizer
                 Revert = delegate(TweakContext c) { RegDelete(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", c); Restored(c); }
             });
 
+            list.Add(new Tweak {
+                Id = "boot_timeout", CatKey = "cat.performance", DefaultOn = true,
+                Apply  = delegate(TweakContext c) { RunHidden("bcdedit.exe", "/timeout 3", 6000); Applied(c); },
+                Revert = delegate(TweakContext c) { RunHidden("bcdedit.exe", "/timeout 30", 6000); Restored(c); }
+            });
+
+            list.Add(new Tweak {
+                Id = "trim", CatKey = "cat.performance", DefaultOn = true,
+                Apply  = delegate(TweakContext c) { RunHidden("fsutil.exe", "behavior set DisableDeleteNotify 0", 6000); Applied(c); },
+                Revert = null
+            });
+
             // ===================== LIMPIEZA =====================
             list.Add(new Tweak {
-                Id = "cleanup", CatKey = "cat.cleanup", DefaultOn = true,
+                Id = "cleanup", CatKey = "cat.cleanup", DefaultOn = true, Risk = 2,
                 Apply = delegate(TweakContext c) {
                     long before = 0; int files = 0;
                     string[] dirs = new string[] {
@@ -370,14 +389,14 @@ namespace NautilusMotion.Optimizer
             });
 
             list.Add(new Tweak {
-                Id = "reserved_storage", CatKey = "cat.cleanup", DefaultOn = false,
+                Id = "reserved_storage", CatKey = "cat.cleanup", DefaultOn = false, Risk = 2,
                 Apply  = delegate(TweakContext c) { RunForExit("DISM.exe", "/Online /Set-ReservedStorageState /State:Disabled", 120000); Applied(c); },
                 Revert = delegate(TweakContext c) { RunForExit("DISM.exe", "/Online /Set-ReservedStorageState /State:Enabled", 120000); Restored(c); }
             });
 
             // ===================== REPARACION =====================
             list.Add(new Tweak {
-                Id = "dism", CatKey = "cat.repair", DefaultOn = false,
+                Id = "dism", CatKey = "cat.repair", DefaultOn = false, Risk = 2,
                 Apply = delegate(TweakContext c) {
                     c.Info(Loc.T("dism.info"));
                     int code = RunForExit("DISM.exe", "/Online /Cleanup-Image /RestoreHealth", 2400000);
@@ -389,7 +408,7 @@ namespace NautilusMotion.Optimizer
             });
 
             list.Add(new Tweak {
-                Id = "sfc", CatKey = "cat.repair", DefaultOn = false,
+                Id = "sfc", CatKey = "cat.repair", DefaultOn = false, Risk = 2,
                 Apply = delegate(TweakContext c) {
                     c.Info(Loc.T("sfc.info"));
                     int code = RunForExit("sfc.exe", "/scannow", 1800000);
@@ -550,6 +569,117 @@ O 'OSCaption' $os.Caption
                 rep.Level = 0;
                 rep.Verdict = Loc.T("win11.verdict.no");
             }
+            return rep;
+        }
+
+        // ===================== COMPONENTES DEL SISTEMA =====================
+        public static SysReport GetSystemInfo()
+        {
+            var rep = new SysReport();
+            var data = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var disks = new List<string>();
+
+            try
+            {
+                string script =
+@"$ErrorActionPreference='SilentlyContinue'
+function O($k,$v){ Write-Output ($k + '=' + $v) }
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+O 'CPUName' (($cpu.Name -replace '\s+',' ').Trim())
+O 'Cores' $cpu.NumberOfCores
+O 'Threads' $cpu.NumberOfLogicalProcessors
+O 'ClockMHz' $cpu.MaxClockSpeed
+$cs = Get-CimInstance Win32_ComputerSystem
+O 'RAMGB' ([math]::Round($cs.TotalPhysicalMemory/1GB,1))
+$mem = @(Get-CimInstance Win32_PhysicalMemory)
+O 'RAMModules' $mem.Count
+O 'RAMSpeed' (($mem | Measure-Object -Property Speed -Maximum).Maximum)
+$gpu = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name } | ForEach-Object { $_.Name })
+O 'GPU' ($gpu -join ' / ')
+try { Get-PhysicalDisk | ForEach-Object { O 'DISK' ($_.FriendlyName + '|' + $_.MediaType + '|' + [math]::Round($_.Size/1GB,0)) } } catch {}
+$os = Get-CimInstance Win32_OperatingSystem
+O 'OSCaption' $os.Caption
+O 'OSBuild' $os.BuildNumber
+$bb = Get-CimInstance Win32_BaseBoard
+O 'Board' (($bb.Manufacturer + ' ' + $bb.Product).Trim())
+";
+                string tmp = Path.Combine(Path.GetTempPath(), "nautilus_sysinfo.ps1");
+                File.WriteAllText(tmp, script, new System.Text.UTF8Encoding(false));
+                string outp = RunHidden("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + tmp + "\"", 30000);
+                try { File.Delete(tmp); } catch { }
+
+                if (outp != null)
+                    foreach (string raw in outp.Split('\n'))
+                    {
+                        string l = raw.Replace("\r", "").Trim();
+                        int eq = l.IndexOf('=');
+                        if (eq <= 0) continue;
+                        string k = l.Substring(0, eq);
+                        string v = l.Substring(eq + 1).Trim();
+                        if (k.Equals("DISK", StringComparison.OrdinalIgnoreCase)) { if (v.Length > 0) disks.Add(v); }
+                        else data[k] = v;
+                    }
+            }
+            catch { }
+
+            string cpuName = Get(data, "CPUName");
+            int cores = (int)ParseD(data, "Cores");
+            int threads = (int)ParseD(data, "Threads");
+            int clock = (int)ParseD(data, "ClockMHz");
+            double ram = ParseD(data, "RAMGB");
+            int ramSpeed = (int)ParseD(data, "RAMSpeed");
+            int ramMods = (int)ParseD(data, "RAMModules");
+            string gpu = Get(data, "GPU");
+            string osCap = Get(data, "OSCaption");
+            string osBuild = Get(data, "OSBuild");
+            string board = Get(data, "Board");
+            rep.CurrentOs = osCap;
+
+            string cpuVal = string.IsNullOrEmpty(cpuName) ? Loc.T("win11.unknown") : cpuName;
+            if (cores > 0) cpuVal += "  ·  " + cores + " " + Loc.T("win11.cores") + (threads > 0 ? " / " + threads + " " + Loc.T("sys.threads") : "");
+            if (clock > 0) cpuVal += "  ·  " + (clock / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GHz";
+            rep.Items.Add(new SysItem { Name = Loc.T("sys.cpu"), Value = cpuVal });
+
+            rep.Items.Add(new SysItem { Name = Loc.T("sys.gpu"), Value = string.IsNullOrEmpty(gpu) ? Loc.T("win11.unknown") : gpu });
+
+            string ramVal = ram > 0 ? ram + " GB" : Loc.T("win11.unknown");
+            if (ramSpeed > 0) ramVal += "  ·  " + ramSpeed + " MHz";
+            if (ramMods > 0) ramVal += "  ·  " + ramMods + " " + Loc.T("sys.modules");
+            rep.Items.Add(new SysItem { Name = Loc.T("sys.ram"), Value = ramVal });
+
+            bool hasSsd = false;
+            var sb = new System.Text.StringBuilder();
+            foreach (string d in disks)
+            {
+                string[] parts = d.Split('|');
+                string model = parts.Length > 0 ? parts[0] : "";
+                string type = parts.Length > 1 ? parts[1] : "";
+                string size = parts.Length > 2 ? parts[2] : "";
+                if (type.IndexOf("SSD", StringComparison.OrdinalIgnoreCase) >= 0) hasSsd = true;
+                if (sb.Length > 0) sb.Append("\n");
+                sb.Append(model);
+                if (!string.IsNullOrEmpty(type) && !type.Equals("Unspecified", StringComparison.OrdinalIgnoreCase)) sb.Append("  ·  " + type);
+                if (!string.IsNullOrEmpty(size)) sb.Append("  ·  " + size + " GB");
+            }
+            rep.Items.Add(new SysItem { Name = Loc.T("sys.storage"), Value = sb.Length > 0 ? sb.ToString() : Loc.T("win11.unknown") });
+
+            string osVal = string.IsNullOrEmpty(osCap) ? Loc.T("win11.unknown") : osCap;
+            if (!string.IsNullOrEmpty(osBuild)) osVal += "  ·  build " + osBuild;
+            rep.Items.Add(new SysItem { Name = Loc.T("sys.os"), Value = osVal });
+
+            if (!string.IsNullOrEmpty(board))
+                rep.Items.Add(new SysItem { Name = Loc.T("sys.board"), Value = board });
+
+            string gu = (gpu ?? "").ToUpperInvariant();
+            bool dedicated = gu.Contains("NVIDIA") || gu.Contains("GEFORCE") || gu.Contains("QUADRO") || gu.Contains("RADEON RX") || gu.Contains("INTEL ARC");
+            string tier;
+            if (dedicated && ram >= 15 && cores >= 6) tier = "gaming";
+            else if (ram >= 8 && hasSsd && cores >= 4) tier = "office";
+            else if (ram >= 8 && cores >= 4) tier = "everyday";
+            else if (ram >= 4) tier = "basic";
+            else tier = "limited";
+            rep.Verdict = Loc.T("sys.verdict." + tier);
+            rep.Level = (tier == "limited") ? 0 : (tier == "basic" ? 2 : 1);
             return rep;
         }
 
@@ -733,6 +863,20 @@ O 'OSCaption' $os.Caption
     public sealed class Win11Report
     {
         public List<Win11Item> Items = new List<Win11Item>();
+        public int Level;
+        public string Verdict = "";
+        public string CurrentOs = "";
+    }
+
+    public sealed class SysItem
+    {
+        public string Name;
+        public string Value;
+    }
+
+    public sealed class SysReport
+    {
+        public List<SysItem> Items = new List<SysItem>();
         public int Level;
         public string Verdict = "";
         public string CurrentOs = "";
