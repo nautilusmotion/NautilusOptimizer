@@ -205,6 +205,20 @@ namespace NautilusMotion.Optimizer
             });
 
             list.Add(new Tweak {
+                Id = "recall", CatKey = "cat.privacy", DefaultOn = true,
+                Apply = delegate(TweakContext c) {
+                    RegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1, c);
+                    RegDword(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1, c);
+                    Applied(c);
+                },
+                Revert = delegate(TweakContext c) {
+                    RegDelete(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", c);
+                    RegDelete(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", c);
+                    Restored(c);
+                }
+            });
+
+            list.Add(new Tweak {
                 Id = "gamedvr", CatKey = "cat.privacy", DefaultOn = true,
                 Apply = delegate(TweakContext c) {
                     RegDword(RegistryHive.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 0, c);
